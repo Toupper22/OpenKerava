@@ -1,0 +1,21 @@
+{
+  "name": "openkerava",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A live 3D city model of Kerava, Finland, built from open data",
+  "scripts": {
+    "data": "node scripts/fetch-osm.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "mqtt": "^5.17.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "osmtogeojson": "^3.0.0-beta.5",
+    "vite": "^8.4.0"
+  }
+}

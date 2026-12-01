@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenKerava</title>
+    <meta name="description" content="A live 3D model of Kerava, Finland, built entirely from open data: buildings, streets, forests, weather, trains and buses." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235b4bd6'/%3E%3Cpath d='M8 24V14l5-4v14m3 0V8l5 4v12m3 0v-7l2-2v9' stroke='white' stroke-width='2' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="scene"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">open<b>kerava</b></span>
+        <span class="tagline">Kerava · Finland · live 3D city from open data</span>
+      </div>
+      <div class="search">
+        <input id="search" type="search" placeholder="Search a district, address or place" autocomplete="off" aria-label="Search" />
+        <ul id="search-results" class="search-results" hidden></ul>
+      </div>
+      <div class="status">
+        <span class="pill" id="pill-weather" title="Weather (Open-Meteo)"><i class="dot"></i><span>Weather</span></span>
+        <span class="pill" id="pill-trains" title="Live trains (Fintraffic Digitraffic)"><i class="dot"></i><span>Trains</span></span>
+        <span class="pill" id="pill-buses" title="Live buses (HSL)"><i class="dot"></i><span>Buses</span></span>
+        <button class="icon-btn" id="about-btn" aria-label="About and data sources">i</button>
+      </div>
+    </header>
+
+    <aside class="panel left" id="panel-left">
+      <button class="panel-toggle" data-target="panel-left">Views &amp; layers</button>
+      <div class="panel-body">
+        <section>
+          <h2>Fly to</h2>
+          <div id="presets" class="presets"></div>
+        </section>
+        <section>
+          <h2>Layers</h2>
+          <div id="layers" class="layers"></div>
+        </section>
+        <section>
+          <h2>Lighting</h2>
+          <div class="segmented" id="lighting">
+            <button data-v="auto" class="on">Live</button><button data-v="day">Day</button><button data-v="night">Night</button>
+          </div>
+          <h2>Weather effects</h2>
+          <div class="segmented" id="weatherfx">
+            <button data-v="auto" class="on">Live</button><button data-v="snow">Snow</button><button data-v="off">Off</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <aside class="panel right" id="panel-right">
+      <button class="panel-toggle" data-target="panel-right">Live now</button>
+      <div class="panel-body">
+        <section class="card" id="selection" hidden></section>
+        <section class="card" id="weather-card">
+          <h2>Weather now</h2>
+          <div class="weather" id="weather">Loading…</div>
+        </section>
+        <section class="card" id="board-card">
+          <h2>Kerava station · departures</h2>
+          <ol class="board" id="board"><li class="muted">Loading…</li></ol>
+        </section>
+      </div>
+    </aside>
+
+    <footer class="statsbar" id="stats"></footer>
+    <div class="hint" id="hint">Drag to orbit · Right-drag to pan · Scroll to zoom · WASD / arrows to fly · Q/E altitude · Shift faster · Click a building</div>
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <div id="loading-text">Loading Kerava…</div>
+    </div>
+
+    <dialog id="about">
+      <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      <h2>About OpenKerava</h2>
+      <p>OpenKerava is a 3D model of Kerava built entirely from open data. Buildings, streets, forests and water come from OpenStreetMap. Weather, trains and buses are live feeds.</p>
+      <p><strong>This is not an official City of Kerava service.</strong></p>
+      <p>Many building heights are estimated from the building type and footprint because OpenStreetMap does not record floor counts for most buildings. Forest trees are placed randomly inside mapped forest areas, so they show where the forest is, not individual trees.</p>
+      <h3>Data sources</h3>
+      <ul class="sources">
+        <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>: buildings, streets, land use, places (ODbL)</li>
+        <li><a href="https://www.digitraffic.fi/en/railway-traffic/" target="_blank" rel="noopener">Fintraffic / Digitraffic</a>: live train positions and Kerava station departures (CC BY 4.0)</li>
+        <li><a href="https://digitransit.fi/en/developers/apis/5-realtime-api/vehicle-positions/" target="_blank" rel="noopener">HSL high-frequency positioning</a>: live bus positions (CC BY 4.0)</li>
+        <li><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>: current weather and snow depth (CC BY 4.0)</li>
+      </ul>
+      <p class="muted" id="about-meta"></p>
+      <p class="muted">Your browser fetches the live feeds directly from these services. This site sets no cookies.</p>
+    </dialog>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
