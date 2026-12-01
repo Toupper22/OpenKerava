@@ -32,7 +32,9 @@ The script queries the Overpass API for everything inside the Kerava municipal b
 
 ## Deploy
 
-`npm run build` produces a plain static site with a relative base path. Any static host can serve it, for example Azure Static Web Apps, GitHub Pages or Netlify. The live feeds are called from the visitor's browser, so no backend is needed.
+Live at **https://toupper22.github.io/OpenKerava/**. Every push to `main` builds and deploys it with GitHub Actions (`.github/workflows/deploy.yml`).
+
+`npm run build` produces a plain static site with a relative base path, so any other static host works too. The live feeds are called from the visitor's browser, so no backend is needed.
 
 ## Project layout
 
