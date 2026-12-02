@@ -88,6 +88,11 @@ function num(v) {
 
 const LOW_TYPES = new Set(['garage', 'garages', 'shed', 'carport', 'hut', 'cabin', 'sauna', 'kiosk', 'roof', 'greenhouse', 'barn', 'farm_auxiliary', 'storage_tank', 'service', 'transformer_tower']);
 const HOUSE_TYPES = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'farm', 'residential']);
+const ROOF_SHAPE = {
+  flat: 'f', gabled: 'g', gambrel: 'g', saltbox: 'g', skillion: 'g', round: 'g',
+  hipped: 'h', 'half-hipped': 'h', mansard: 'h', pyramidal: 'p',
+};
+const colour = (v) => (v && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+)$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined);
 
 // Returns [height in m, estimated?]
 function buildingHeight(t, footprint) {
@@ -165,6 +170,9 @@ async function main() {
         if (a) b.a = a;
         if (t['building:levels']) b.l = t['building:levels'];
         if (t['start_date']) b.y = t['start_date'];
+        if (ROOF_SHAPE[t['roof:shape']]) b.r = ROOF_SHAPE[t['roof:shape']];
+        if (colour(t['roof:colour'])) b.rc = colour(t['roof:colour']);
+        if (colour(t['building:colour'])) b.wc = colour(t['building:colour']);
         b.id = id;
         out.buildings.push(b);
       }
