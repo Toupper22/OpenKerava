@@ -8,9 +8,43 @@ import { ROAD_STYLE } from './city.js';
 const SPACING = { major: 34, minor: 42 };
 const MIN_GAP = 16;
 const ARM = 1.6, HEAD_Y = 7.8;
+const CLEARANCE = 1;
+const SEG_CELL = 50;
 const WARM = new THREE.Color('#ffb866');
 
-function placeLamps(roads) {
+// Every street segment, bucketed by cell, so a post can be kept off the carriageway. Footpaths
+// are left out: they are often mapped sidewalks, which is just where lamp posts stand.
+function roadIndex(roads) {
+  const grid = new Map();
+  for (const r of roads) {
+    if (r.u || r.c === 'path') continue;
+    const half = ROAD_STYLE[r.c]?.width / 2;
+    if (!half) continue;
+    for (let i = 2; i < r.p.length; i += 2) {
+      const seg = [r.p[i - 2], r.p[i - 1], r.p[i], r.p[i + 1], half];
+      // Padded by the road's reach, so a post near a cell edge still sees the road next door.
+      const m = half + CLEARANCE;
+      const x0 = Math.floor((Math.min(seg[0], seg[2]) - m) / SEG_CELL), x1 = Math.floor((Math.max(seg[0], seg[2]) + m) / SEG_CELL);
+      const y0 = Math.floor((Math.min(seg[1], seg[3]) - m) / SEG_CELL), y1 = Math.floor((Math.max(seg[1], seg[3]) + m) / SEG_CELL);
+      for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) {
+        const k = `${cx},${cy}`;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(seg);
+      }
+    }
+  }
+  return (x, y) => {
+    for (const [ax, ay, bx, by, half] of grid.get(`${Math.floor(x / SEG_CELL)},${Math.floor(y / SEG_CELL)}`) ?? []) {
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      if ((ax + t * dx - x) ** 2 + (ay + t * dy - y) ** 2 < (half + CLEARANCE) ** 2) return true;
+    }
+    return false;
+  };
+}
+
+export function placeLamps(roads) {
+  const onRoad = roadIndex(roads);
   const lamps = [];
   const grid = new Map();
   const cell = (x, y) => `${Math.floor(x / MIN_GAP)},${Math.floor(y / MIN_GAP)}`;
@@ -34,16 +68,21 @@ function placeLamps(roads) {
         const len = Math.hypot(dx, dy);
         if (!len) continue;
         while (next <= walked + len) {
-          const t = (next - walked) / len;
           // Major roads are lit from both sides in a staggered row, minor roads from one side.
-          const side = cls === 'major' && n % 2 ? -1 : 1;
-          const nx = (-dy / len) * side, ny = (dx / len) * side;
-          const x = ax + dx * t + nx * offset, y = ay + dy * t + ny * offset;
-          if (!crowded(x, y)) {
+          const preferred = cls === 'major' && n % 2 ? -1 : 1;
+          // Near a junction the sideways offset can land on the crossing street, so try the
+          // other side and a few metres either way before giving up on this lamp.
+          for (const [shift, side] of [[0, preferred], [0, -preferred], [6, preferred], [-6, preferred], [6, -preferred], [-6, -preferred]]) {
+            const t = Math.max(0, Math.min(1, (next + shift - walked) / len));
+            const nx = (-dy / len) * side, ny = (dx / len) * side;
+            const x = ax + dx * t + nx * offset, y = ay + dy * t + ny * offset;
+            if (crowded(x, y)) break;
+            if (onRoad(x, y)) continue;
             lamps.push({ x, y, fx: -nx, fy: -ny });
             const k = cell(x, y);
             if (!grid.has(k)) grid.set(k, []);
             grid.get(k).push([x, y]);
+            break;
           }
           n++;
           next += SPACING[cls];
