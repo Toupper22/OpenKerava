@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { buildCity, applySeason, buildingIndexForFace } from './city.js';
 import { makeProjection, sunPosition } from './geo.js';
+import { buildStreetLights, setStreetLightNight } from './streetlights.js';
 import { startWeather } from './live/weather.js';
 import { startTrains } from './live/trains.js';
 import './style.css';
@@ -72,6 +73,8 @@ async function init() {
   $('loading-text').textContent = 'Generating 3D city…';
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   ({ groups, stats } = buildCity(data));
+  groups.streetLights = buildStreetLights(data);
+  groups.streetLights.userData.uniforms.uViewport.value = renderer.domElement.height;
   for (const g of Object.values(groups)) scene.add(g);
 
   setupLabels();
@@ -129,9 +132,10 @@ function updateLighting(now) {
   hemi.groundColor.copy(C('#1a1e2b').lerp(C('#b9ae96'), day));
 
   const night = 1 - day;
-  for (const m of groups.roads.children) m.material.emissive.set('#ffc477').multiplyScalar(night * 0.32);
+  for (const m of groups.roads.children) m.material.emissive.set('#ffc477').multiplyScalar(night * 0.14);
   groups.buildings.material.emissive.set('#ffd49a').multiplyScalar(night * 0.03);
   groups.buildings.userData.uniforms.uNight.value = night;
+  setStreetLightNight(groups.streetLights, night);
   document.body.classList.toggle('night', day < 0.35);
 }
 
@@ -483,6 +487,7 @@ function renderStats() {
 const LAYERS = [
   ['buildings', 'Buildings', '#efe9df', () => [groups.buildings]],
   ['roads', 'Streets & paths', '#f6dc96', () => [groups.roads]],
+  ['streetlights', 'Street lights', '#ffb866', () => [groups.streetLights]],
   ['rails', 'Railways', '#6a6058', () => [groups.rails]],
   ['areas', 'Parks, forest & water', '#87a873', () => [groups.areas]],
   ['trees', 'Trees', '#3f6a43', () => [groups.trees]],
@@ -794,4 +799,5 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   labelRenderer.setSize(innerWidth, innerHeight);
+  if (groups) groups.streetLights.userData.uniforms.uViewport.value = renderer.domElement.height;
 });
