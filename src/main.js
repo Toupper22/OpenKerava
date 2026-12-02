@@ -130,7 +130,8 @@ function updateLighting(now) {
 
   const night = 1 - day;
   for (const m of groups.roads.children) m.material.emissive.set('#ffc477').multiplyScalar(night * 0.32);
-  groups.buildings.material.emissive.set('#ffd49a').multiplyScalar(night * 0.06);
+  groups.buildings.material.emissive.set('#ffd49a').multiplyScalar(night * 0.03);
+  groups.buildings.userData.uniforms.uNight.value = night;
   document.body.classList.toggle('night', day < 0.35);
 }
 
@@ -695,7 +696,8 @@ function setHighlight(idx) {
   const a = st[idx] * 9, b = st[idx + 1] * 9;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(mesh.geometry.attributes.position.array.slice(a, b), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(mesh.geometry.attributes.normal.array.slice(a, b), 3));
+  const normal = mesh.geometry.attributes.normal;
+  g.setAttribute('normal', new THREE.BufferAttribute(normal.array.slice(a, b), 3, normal.normalized));
   highlight = new THREE.Mesh(g, new THREE.MeshLambertMaterial({
     color: '#ffb547', emissive: '#6b3d00', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   }));

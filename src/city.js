@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GeoBuffer, ringPoints, addFlatPolygon, mulberry32 } from './geometry.js';
+import { buildBuildings } from './buildings.js';
 
 // Data coordinates are (x = east, y = north) in metres; three.js uses y up, so north is -z.
 
@@ -30,74 +32,6 @@ const WINTER = {
   grass: '#eef2f5', park: '#eaf0f3', scrub: '#dfe7e4', wetland: '#e3eaea', bare: '#eceef0',
   wood: '#c9d6cd', pitch: '#eef2f5', parking: '#dcdee1', water: '#c9dbe8',
 };
-
-const BUILDING_COLORS = {
-  residential: ['#f3eee6', '#c9bfb2'],
-  industrial: ['#e3e6ea', '#aeb4bb'],
-  commercial: ['#eef0f3', '#b8c0c9'],
-  public: ['#f1e9d8', '#c7b493'],
-  church: ['#fbfaf7', '#9a8f86'],
-  small: ['#ddd5ca', '#a39888'],
-};
-
-function buildingGroup(t) {
-  if (['industrial', 'warehouse', 'manufacture', 'service', 'transformer_tower', 'storage_tank'].includes(t)) return 'industrial';
-  if (['retail', 'commercial', 'supermarket', 'office', 'hotel', 'train_station', 'transportation', 'parking'].includes(t)) return 'commercial';
-  if (['school', 'kindergarten', 'public', 'civic', 'hospital', 'university', 'college', 'government', 'sports_hall', 'sports_centre'].includes(t)) return 'public';
-  if (['church', 'chapel', 'cathedral'].includes(t)) return 'church';
-  if (['garage', 'garages', 'shed', 'carport', 'hut', 'cabin', 'sauna', 'kiosk', 'roof', 'greenhouse', 'barn', 'farm_auxiliary'].includes(t)) return 'small';
-  return 'residential';
-}
-
-function ringPoints(flat) {
-  const pts = [];
-  for (let i = 0; i < flat.length; i += 2) pts.push(new THREE.Vector2(flat[i], flat[i + 1]));
-  if (pts.length > 1 && pts[0].equals(pts[pts.length - 1])) pts.pop();
-  return pts;
-}
-
-function signedArea(pts) {
-  let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j].x * pts[i].y - pts[i].x * pts[j].y;
-  return a / 2;
-}
-
-function orient(pts, ccw) {
-  if ((signedArea(pts) > 0) !== ccw) pts.reverse();
-  return pts;
-}
-
-class GeoBuffer {
-  constructor() { this.pos = []; this.nrm = []; this.col = []; }
-  get triangles() { return this.pos.length / 9; }
-  vertex(x, y, z, nx, ny, nz, c) {
-    this.pos.push(x, y, z); this.nrm.push(nx, ny, nz); this.col.push(c.r, c.g, c.b);
-  }
-  geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nrm, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.computeBoundingSphere();
-    return g;
-  }
-}
-
-// Adds flat triangles (upward normal) for a polygon at height y; returns the 2D triangles.
-function addFlatPolygon(buf, outer, holes, y, color) {
-  const contour = orient(outer, true);
-  const hs = holes.map((h) => orient(h, false));
-  const all = contour.concat(...hs);
-  const tris = THREE.ShapeUtils.triangulateShape(contour, hs);
-  const out = [];
-  for (let [a, b, c] of tris) {
-    const A = all[a], B = all[b], C = all[c];
-    if ((B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) < 0) [b, c] = [c, b];
-    for (const i of [a, b, c]) buf.vertex(all[i].x, y, -all[i].y, 0, 1, 0, color);
-    out.push([all[a], all[b], all[c]]);
-  }
-  return out;
-}
 
 function addRibbon(buf, flat, width, y, color) {
   const pts = ringPoints(flat);
@@ -136,15 +70,6 @@ function flatMesh(buf, order) {
   mesh.renderOrder = order;
   mesh.receiveShadow = true;
   return mesh;
-}
-
-function mulberry32(seed) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export function buildCity(data) {
@@ -239,44 +164,7 @@ export function buildCity(data) {
   const rails = flatMesh(railBuf, -9);
 
   // Buildings: one merged mesh, with triangle ranges kept for picking.
-  const bBuf = new GeoBuffer();
-  const triStart = new Uint32Array(data.buildings.length + 1);
-  let heightSum = 0, floorArea = 0, tallest = null;
-  const rand = mulberry32(245);
-  data.buildings.forEach((b, idx) => {
-    triStart[idx] = bBuf.triangles;
-    const [wallHex, roofHex] = BUILDING_COLORS[buildingGroup(b.t)];
-    const shade = 0.94 + rand() * 0.08;
-    const wall = new THREE.Color(wallHex).multiplyScalar(shade);
-    const roof = new THREE.Color(roofHex).multiplyScalar(shade);
-    const outer = ringPoints(b.o);
-    if (outer.length < 3) return;
-    const holes = (b.i ?? []).map(ringPoints).filter((h) => h.length >= 3);
-    const h0 = b.m ?? 0, h1 = b.h;
-    try {
-      addFlatPolygon(bBuf, outer, holes, h1, roof);
-    } catch { /* degenerate footprint: walls only */ }
-    for (const ring of [orient(outer, true), ...holes.map((h) => orient(h, false))]) {
-      for (let i = 0; i < ring.length; i++) {
-        const p = ring[i], q = ring[(i + 1) % ring.length];
-        const dx = q.x - p.x, dn = q.y - p.y;
-        const len = Math.hypot(dx, dn);
-        if (len < 1e-3) continue;
-        const nx = dn / len, nz = dx / len;
-        const a = [p.x, h0, -p.y], bb = [q.x, h0, -q.y], c = [q.x, h1, -q.y], d = [p.x, h1, -p.y];
-        for (const v of [a, bb, c, a, c, d]) bBuf.vertex(v[0], v[1], v[2], nx, 0, nz, wall);
-      }
-    }
-    const fp = Math.abs(signedArea(outer)) - holes.reduce((s, h) => s + Math.abs(signedArea(h)), 0);
-    heightSum += h1;
-    floorArea += fp * Math.max(1, Math.round((h1 - h0) / 3.2));
-    if (!tallest || h1 > tallest.h) tallest = b;
-  });
-  triStart[data.buildings.length] = bBuf.triangles;
-  const buildings = new THREE.Mesh(bBuf.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-  buildings.castShadow = true;
-  buildings.receiveShadow = true;
-  buildings.userData.triStart = triStart;
+  const { mesh: buildings, heightSum, floorArea, tallest } = buildBuildings(data);
 
   // Trees: mapped single trees plus a seeded scatter inside forest, scrub and parks.
   const treePts = [];
@@ -370,6 +258,7 @@ export function applySeason(groups, snowy) {
     col.needsUpdate = true;
   }
   groups.ground.material.color.set(snowy ? '#e6e9ec' : '#cbc6b8');
+  groups.buildings.userData.uniforms.uSnow.value = snowy ? 1 : 0;
   const floorCol = groups.cityFloor.geometry.attributes.color;
   c.set(snowy ? '#f1f3f5' : '#dfdace');
   for (let i = 0; i < floorCol.count; i++) floorCol.setXYZ(i, c.r, c.g, c.b);
