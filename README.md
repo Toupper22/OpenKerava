@@ -7,6 +7,7 @@ This is a hobby project, not an official City of Kerava service.
 
 - **3D city**: about 9,400 buildings, 670 km of streets and paths, railways, water, parks and land use from OpenStreetMap. Trees are drawn inside forest areas.
 - **Buildings**: houses and sheds get gabled or hipped roofs, and roofs and walls are coloured by building type. Windows are drawn by the shader, so they add no textures or triangles, and they light up at night. Roofs turn white when there is snow.
+- **Street lights**: lamp posts are placed along main and residential streets. After dusk they light up, with a glow at each lamp and a warm pool of light on the street below.
 - **Live weather** (Open-Meteo): current conditions, snow depth, and rain or snow effects. When snow depth reaches 3 cm the model switches to a winter palette.
 - **Real sun position**: lighting follows the actual sun over Kerava, with Day and Night overrides.
 - **Live trains** (Fintraffic Digitraffic): train positions snapped to the tracks, plus the next departures from Kerava station.
@@ -44,6 +45,7 @@ Live at **https://toupper22.github.io/OpenKerava/**. Every push to `main` builds
 | `scripts/fetch-osm.mjs` | Overpass download and conversion to compact JSON |
 | `src/city.js` | Builds the merged meshes: ground layers, roads, rails, trees |
 | `src/buildings.js` | Building walls and roofs, plus the window, snow and night-light shader |
+| `src/streetlights.js` | Lamp placement along streets and the night glow |
 | `src/geometry.js` | Shared polygon and buffer helpers |
 | `src/geo.js` | Local projection and solar position |
 | `src/live/*.js` | Weather, train and bus feeds |
